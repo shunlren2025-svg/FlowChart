@@ -10,10 +10,12 @@ async function getKey() {
   const response = await fetch(keygenUrl, {
     headers: { Accept: 'application/json', Authorization: `Bearer ${keygenToken}` },
   });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error('The online key service could not be reached.');
-  const key = body.key || body.apiKey || body.data?.key || body.data?.apiKey;
-  if (!key) throw new Error('The online key service did not return an AI key.');
+  const raw = await response.text();
+  let body = {};
+  try { body = JSON.parse(raw); } catch { body = raw.trim(); }
+  if (!response.ok) throw new Error(`The online key service returned HTTP ${response.status}.`);
+  const key = (typeof body === 'string' ? body : body.key || body.apiKey || body.value || body.secret || body.data?.key || body.data?.apiKey || body.data?.value || '').trim();
+  if (!key) throw new Error('The online key service did not return an AI key. KEYGEN_URL must point to its JSON API endpoint.');
   return key;
 }
 

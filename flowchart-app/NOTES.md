@@ -7,7 +7,8 @@
 - Start Expo: `pnpm start`
 - Start the web version: `npx expo start --web` (or `pnpm web`)
 - The helper uses `getKey()` on the computer. The phone app never contains the key.
-- For local AI answers, put the real key in `flowchart-app/.env` as `OPENAI_API_KEY=...` or set `OPENAI_API_KEY` in the computer environment. Never commit `.env` or paste the key into chat.
+- For local AI answers, either put `OPENAI_API_KEY=...` in `flowchart-app/.env`, or put `KEYGEN_URL=...` and `KEYGEN_TOKEN=...` there so the helper can retrieve the AI key from Keygen. The same names can be set in the computer environment. Never commit `.env` or paste any secret into chat.
+- `KEYGEN_URL` must be the Keygen JSON API endpoint that returns the AI key, not the service's normal web homepage. The helper accepts a key in `key`, `apiKey`, `value`, `secret`, or the same fields under `data`.
 - The app connects to the helper at the computer's local Wi-Fi address. If using Expo Tunnel, set `EXPO_PUBLIC_HELPER_URL` to a reachable HTTPS/tunnel URL.
 
 ## Done

@@ -6,11 +6,36 @@ import { AI_INSTRUCTIONS, MODEL } from './ai-instructions.mjs';
 const PORT = Number(process.env.FLOWCHART_PORT || 8787);
 const ENV_PATH = new URL('../.env', import.meta.url);
 
-function getKey() {
-  if (process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY !== 'paste-your-key-here') return process.env.OPENAI_API_KEY;
+function readLocalEnv() {
+  const values = {};
   try {
-    const line = fs.readFileSync(ENV_PATH, 'utf8').split(/\r?\n/).find((item) => item.startsWith('OPENAI_API_KEY='));
-    return line?.slice('OPENAI_API_KEY='.length).trim() || '';
+    for (const line of fs.readFileSync(ENV_PATH, 'utf8').split(/\r?\n/)) {
+      const match = line.match(/^\s*([^#=\s]+)\s*=\s*(.*)\s*$/);
+      if (match) values[match[1]] = match[2].replace(/^['"]|['"]$/g, '');
+    }
+  } catch {
+    // The environment variables may still be available when .env is absent.
+  }
+  return values;
+}
+
+async function getKey() {
+  const localEnv = readLocalEnv();
+  const directKey = process.env.OPENAI_API_KEY || localEnv.OPENAI_API_KEY;
+  if (directKey && directKey !== 'paste-your-key-here') return directKey;
+
+  const keygenUrl = process.env.KEYGEN_URL || localEnv.KEYGEN_URL;
+  const keygenToken = process.env.KEYGEN_TOKEN || localEnv.KEYGEN_TOKEN;
+  if (!keygenUrl || !keygenToken) return '';
+  try {
+    const response = await fetch(keygenUrl, { headers: { Accept: 'application/json', Authorization: `Bearer ${keygenToken}` } });
+    const raw = await response.text();
+    let body = {};
+    try { body = JSON.parse(raw); } catch { body = raw.trim(); }
+    if (!response.ok) throw new Error(`Keygen returned HTTP ${response.status}.`);
+    const key = (typeof body === 'string' ? body : body.key || body.apiKey || body.value || body.secret || body.data?.key || body.data?.apiKey || body.data?.value || '').trim();
+    if (!key) throw new Error('Keygen did not return an AI key. KEYGEN_URL must point to its JSON API endpoint.');
+    return key;
   } catch {
     return '';
   }
@@ -55,9 +80,9 @@ const server = http.createServer(async (request, response) => {
         sendJson(response, 400, { error: 'Please enter a question or planning note.' });
         return;
       }
-      const apiKey = getKey();
+      const apiKey = await getKey();
       if (!apiKey || apiKey === 'paste-your-key-here') {
-        sendJson(response, 503, { error: 'The AI helper needs a valid key in the local .env file.' });
+        sendJson(response, 503, { error: 'The AI helper needs a valid key in the local .env file, or KEYGEN_URL must point to a working JSON key endpoint.' });
         return;
       }
       const content = [{ type: 'input_text', text: message.trim() }];
