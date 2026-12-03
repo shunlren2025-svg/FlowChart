@@ -20,6 +20,8 @@ import {
   useColorScheme,
 } from 'react-native';
 
+const NativeWebView = Platform.OS === 'web' ? null : require('react-native-webview').WebView;
+
 const TASKS_KEY = 'flowchart.tasks';
 const HELPER_KEY = 'flowchart.helperUrl';
 const GUIDE_SEEN_KEY = 'flowchart.guideSeen';
@@ -167,6 +169,8 @@ export default function App() {
   const [messagePickerOpen, setMessagePickerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchNotice, setSearchNotice] = useState('');
+  const [browserTabs, setBrowserTabs] = useState([]);
+  const [activeBrowserTabId, setActiveBrowserTabId] = useState(null);
   const [focusSeconds, setFocusSeconds] = useState(25 * 60);
   const [focusRunning, setFocusRunning] = useState(false);
   const [selectedDate, setSelectedDate] = useState(new Date());
@@ -370,8 +374,32 @@ export default function App() {
   }
 
   function openWebsite(app) {
-    if (app?.url) Linking.openURL(app.url);
+    if (app?.url) openInAppTab(app.url, app.label);
     else Alert.alert('This app needs phone access', 'Messages is controlled by your phone. FlowChart can remember your selection, but it cannot read private messages without an official connection and permission.' );
+  }
+
+  function openInAppTab(url, title) {
+    if (!url) return;
+    const existing = browserTabs.find((browserTab) => browserTab.url === url);
+    if (existing) {
+      setActiveBrowserTabId(existing.id);
+    } else {
+      const nextTab = { id: `${Date.now()}-${browserTabs.length}`, url, title };
+      setBrowserTabs((current) => [...current, nextTab]);
+      setActiveBrowserTabId(nextTab.id);
+    }
+    setTab('browser');
+  }
+
+  function closeInAppTab(id) {
+    const index = browserTabs.findIndex((browserTab) => browserTab.id === id);
+    const nextTabs = browserTabs.filter((browserTab) => browserTab.id !== id);
+    setBrowserTabs(nextTabs);
+    if (activeBrowserTabId === id) {
+      const nextTab = nextTabs[Math.max(0, index - 1)];
+      setActiveBrowserTabId(nextTab?.id || null);
+      if (!nextTab) setTab('explore');
+    }
   }
 
   function searchDuckDuckGo() {
@@ -380,8 +408,8 @@ export default function App() {
       setSearchNotice('Type something to search first.');
       return;
     }
-    setSearchNotice('Opening DuckDuckGo results…');
-    Linking.openURL(`https://duckduckgo.com/?q=${encodeURIComponent(query)}`);
+    setSearchNotice('Opening DuckDuckGo in a FlowChart tab…');
+    openInAppTab(`https://duckduckgo.com/?q=${encodeURIComponent(query)}`, 'DuckDuckGo');
   }
 
   function formatFocusTime() {
@@ -509,6 +537,8 @@ export default function App() {
 
           {tab === 'explore' && <><View style={[styles.aiIntro, isDark && styles.darkSurface]}><Text style={styles.aiBadge}>EXPLORE ONLINE</Text><Text style={[styles.aiTitle, isDark && styles.darkText]}>Search and open your tools.</Text><Text style={[styles.aiText, isDark && styles.darkMuted]}>Use DuckDuckGo for web searches, or open a connected service in a secure browser window.</Text></View><View style={[styles.searchCard, isDark && styles.darkSurface]}><TextInput value={searchQuery} onChangeText={(value) => { setSearchQuery(value); setSearchNotice(''); }} onSubmitEditing={searchDuckDuckGo} returnKeyType="search" placeholder="Search the web" placeholderTextColor={colors.muted} style={[styles.inputStandalone, isDark && styles.darkInput]} /><Pressable onPress={searchDuckDuckGo} style={styles.primaryButton}><Text style={styles.primaryText}>Search with DuckDuckGo</Text></Pressable>{searchNotice ? <Text style={[styles.helperHint, isDark && styles.darkMuted]}>{searchNotice}</Text> : null}</View><Text style={[styles.sectionTitle, isDark && styles.darkText]}>Websites and apps</Text><Text style={[styles.helperHint, isDark && styles.darkMuted]}>FlowChart does not copy private messages or passwords. Each service opens its own sign-in page.</Text>{MESSAGE_APPS.filter((app) => app.url).map((app) => <View key={app.id} style={[styles.websiteRow, isDark && styles.darkSurface]}><View style={styles.appIcon}><Text style={styles.appIconText}>{app.icon}</Text></View><View style={styles.appCopy}><Text style={[styles.appName, isDark && styles.darkText]}>{app.label}</Text><Text style={[styles.appStatus, isDark && styles.darkMuted]}>{connectedApps.includes(app.id) ? 'Selected' : 'Ready to open'}</Text></View><Pressable onPress={() => openWebsite(app)} style={styles.connectButton}><Text style={styles.connectText}>Open</Text></Pressable></View>)}<Text style={[styles.sectionTitle, isDark && styles.darkText]}>Selected apps</Text><Pressable onPress={() => setMessagePickerOpen(true)} style={styles.secondaryButton}><Text style={styles.secondaryText}>{connectedApps.length ? 'Change app selection' : 'Choose apps'}</Text></Pressable></>}
 
+          {tab === 'browser' && <><View style={styles.browserToolbar}><Pressable onPress={() => setTab('explore')} style={styles.browserBack}><Text style={styles.browserBackText}>‹ Explore</Text></Pressable><Text style={[styles.browserTitle, isDark && styles.darkText]}>In FlowChart</Text><View style={styles.browserSpacer} /></View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.browserTabRow}>{browserTabs.map((browserTab) => <Pressable key={browserTab.id} onPress={() => setActiveBrowserTabId(browserTab.id)} style={[styles.browserTab, browserTab.id === activeBrowserTabId && styles.browserTabActive]}><Text numberOfLines={1} style={[styles.browserTabText, browserTab.id === activeBrowserTabId && styles.browserTabTextActive]}>{browserTab.title}</Text><Pressable onPress={() => closeInAppTab(browserTab.id)} hitSlop={8}><Text style={styles.browserClose}>×</Text></Pressable></Pressable>)}</ScrollView>{browserTabs.length ? <View style={styles.browserFrameWrap}><InAppBrowserFrame url={(browserTabs.find((browserTab) => browserTab.id === activeBrowserTabId) || browserTabs[0]).url} title={(browserTabs.find((browserTab) => browserTab.id === activeBrowserTabId) || browserTabs[0]).title} /><Text style={[styles.browserNote, isDark && styles.darkMuted]}>This tab stays inside FlowChart. Some websites may refuse embedded views; your sign-in still happens on the service’s own secure page.</Text></View> : <View style={styles.emptyCard}><Text style={styles.emptyTitle}>No browser tabs open.</Text><Pressable onPress={() => setTab('explore')} style={styles.primaryButton}><Text style={styles.primaryText}>Back to Explore</Text></Pressable></View>}</>}
+
           {tab === 'guide' && <><Text style={styles.sectionTitle}>How FlowChart works</Text><Text style={styles.helperHint}>A quick guide for your first plan.</Text><View style={styles.guideStep}><Text style={styles.guideNumber}>1</Text><View style={styles.guideCopy}><Text style={styles.guideTitle}>Fill out an assignment</Text><Text style={styles.guideText}>Open My flow, type the assignment, choose one or more dates, add a time, and choose how often it repeats.</Text></View></View><View style={styles.guideStep}><Text style={styles.guideNumber}>2</Text><View style={styles.guideCopy}><Text style={styles.guideTitle}>Use Calendar</Text><Text style={styles.guideText}>Open Calendar to switch between Week and Month. Tap a date to see what is planned and find holidays.</Text></View></View><View style={styles.guideStep}><Text style={styles.guideNumber}>3</Text><View style={styles.guideCopy}><Text style={styles.guideTitle}>Ask the AI helper</Text><Text style={styles.guideText}>Type or record a question, or add a homework photo. Ask for hints and examples, not the final answer.</Text></View></View><View style={styles.guideStep}><Text style={styles.guideNumber}>4</Text><View style={styles.guideCopy}><Text style={styles.guideTitle}>Add message apps</Text><Text style={styles.guideText}>Open Messages, choose the apps on your phone, then complete each service’s sign-in and permission step.</Text></View></View></>}
         </ScrollView>
         <View style={styles.tabBar}>
@@ -533,12 +563,19 @@ function TabButton({ active, label, icon, onPress }) {
   return <Pressable onPress={onPress} style={styles.tabButton}><Text style={[styles.tabIcon, active && styles.tabActive]}>{icon}</Text><Text style={[styles.tabLabel, active && styles.tabActive]}>{label}</Text></Pressable>;
 }
 
+function InAppBrowserFrame({ url, title }) {
+  if (Platform.OS === 'web') {
+    return React.createElement('iframe', { title, src: url, style: styles.browserFrame, allow: 'camera; microphone; geolocation', referrerPolicy: 'strict-origin-when-cross-origin' });
+  }
+  return <NativeWebView source={{ uri: url }} style={styles.browserFrame} startInLoadingState allowsBackForwardNavigationGestures javaScriptEnabled domStorageEnabled />;
+}
+
 const styles = StyleSheet.create({
   webStage: { flex: 1, minHeight: '100vh', backgroundColor: '#EAF0F5', alignItems: 'center' },
   webPhone: { width: 400, maxWidth: '100%', height: '100vh', overflow: 'hidden', backgroundColor: colors.soft, shadowColor: '#63748D', shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 8 } },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 9 }, guideCorner: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.purpleSoft, alignItems: 'center', justifyContent: 'center' }, guideCornerText: { color: colors.purple, fontSize: 17, fontWeight: '900' }, logoBolt: { color: '#B9B4FF', fontSize: 24, fontWeight: '900', transform: [{ rotate: '-14deg' }], lineHeight: 23 }, logoLetters: { color: '#fff', fontSize: 9, fontWeight: '900', letterSpacing: 1, marginTop: -2 },
   darkSafe: { backgroundColor: '#172033' }, darkScroll: { backgroundColor: '#172033' }, darkPage: { backgroundColor: '#172033' }, darkSurface: { backgroundColor: '#24304A', borderColor: '#455571' }, darkText: { color: '#F4F7FC' }, darkMuted: { color: '#B7C2D4' }, darkInput: { color: '#F4F7FC', borderBottomColor: '#455571' },
-  focusCard: { backgroundColor: colors.card, borderRadius: 18, padding: 16, marginBottom: 24, borderWidth: 1, borderColor: colors.line, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, focusCopy: { flex: 1 }, focusLabel: { color: colors.muted, fontSize: 10, fontWeight: '900', letterSpacing: 1.2 }, focusTitle: { color: colors.ink, fontSize: 31, fontWeight: '800', marginTop: 4 }, focusButtons: { alignItems: 'flex-end', marginLeft: 12 }, focusButton: { backgroundColor: colors.purple, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 13 }, focusButtonText: { color: '#fff', fontWeight: '800', fontSize: 12 }, focusReset: { paddingVertical: 5, paddingHorizontal: 8 }, focusResetText: { color: colors.muted, fontWeight: '700', fontSize: 11 }, searchCard: { backgroundColor: colors.card, borderRadius: 18, padding: 15, marginBottom: 22, borderWidth: 1, borderColor: colors.line }, websiteRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: 15, padding: 11, marginBottom: 8, borderWidth: 1, borderColor: colors.line }, secondaryButton: { borderWidth: 1, borderColor: colors.purple, borderRadius: 13, alignItems: 'center', padding: 13, marginTop: 4 }, secondaryText: { color: colors.purple, fontSize: 14, fontWeight: '800' },
+  focusCard: { backgroundColor: colors.card, borderRadius: 18, padding: 16, marginBottom: 24, borderWidth: 1, borderColor: colors.line, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, focusCopy: { flex: 1 }, focusLabel: { color: colors.muted, fontSize: 10, fontWeight: '900', letterSpacing: 1.2 }, focusTitle: { color: colors.ink, fontSize: 31, fontWeight: '800', marginTop: 4 }, focusButtons: { alignItems: 'flex-end', marginLeft: 12 }, focusButton: { backgroundColor: colors.purple, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 13 }, focusButtonText: { color: '#fff', fontWeight: '800', fontSize: 12 }, focusReset: { paddingVertical: 5, paddingHorizontal: 8 }, focusResetText: { color: colors.muted, fontWeight: '700', fontSize: 11 }, searchCard: { backgroundColor: colors.card, borderRadius: 18, padding: 15, marginBottom: 22, borderWidth: 1, borderColor: colors.line }, websiteRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: 15, padding: 11, marginBottom: 8, borderWidth: 1, borderColor: colors.line }, secondaryButton: { borderWidth: 1, borderColor: colors.purple, borderRadius: 13, alignItems: 'center', padding: 13, marginTop: 4 }, secondaryText: { color: colors.purple, fontSize: 14, fontWeight: '800' }, browserToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }, browserBack: { paddingVertical: 6, paddingRight: 8 }, browserBackText: { color: colors.purple, fontSize: 13, fontWeight: '800' }, browserTitle: { color: colors.ink, fontWeight: '800', fontSize: 15 }, browserSpacer: { width: 64 }, browserTabRow: { gap: 7, paddingBottom: 10 }, browserTab: { maxWidth: 145, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.soft, borderWidth: 1, borderColor: colors.line, borderRadius: 11, paddingVertical: 8, paddingHorizontal: 10, gap: 7 }, browserTabActive: { backgroundColor: colors.purpleSoft, borderColor: colors.purple }, browserTabText: { color: colors.muted, fontSize: 11, fontWeight: '700', maxWidth: 105 }, browserTabTextActive: { color: colors.purple }, browserClose: { color: colors.muted, fontSize: 17, lineHeight: 15 }, browserFrameWrap: { flex: 1, minHeight: 440, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 15, overflow: 'hidden', paddingBottom: 9 }, browserFrame: { width: '100%', height: 390, borderWidth: 0, backgroundColor: '#fff' }, browserNote: { color: colors.muted, fontSize: 10, lineHeight: 15, paddingHorizontal: 10, paddingTop: 8 },
   aiButtonRow: { flexDirection: 'row', gap: 8 }, photoRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }, photoWrap: { position: 'relative' }, photoThumb: { width: 64, height: 64, borderRadius: 10 }, photoRemove: { position: 'absolute', right: -5, top: -8, color: '#fff', backgroundColor: '#D85858', borderRadius: 10, width: 20, height: 20, textAlign: 'center', fontSize: 16, lineHeight: 18 }, connectedSummary: { color: colors.green, fontSize: 13, fontWeight: '800', marginTop: 12 }, modalShade: { flex: 1, backgroundColor: 'rgba(20, 24, 45, 0.45)', justifyContent: 'flex-end' }, modalCard: { backgroundColor: colors.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22 }, pickerRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: colors.line }, pickerIcon: { color: colors.purple, fontSize: 22, width: 32 }, guideStep: { flexDirection: 'row', backgroundColor: colors.card, borderRadius: 16, padding: 15, marginTop: 11, borderWidth: 1, borderColor: colors.line }, guideNumber: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.purple, color: '#fff', textAlign: 'center', paddingTop: 5, fontWeight: '900', marginRight: 12 }, guideCopy: { flex: 1 }, guideTitle: { color: colors.ink, fontSize: 15, fontWeight: '800' }, guideText: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 4 },
   dateButton: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.line, paddingVertical: 11 }, dateButtonText: { color: colors.ink, fontSize: 14, fontWeight: '700' }, dateButtonIcon: { color: colors.purple, fontSize: 17 }, datePicker: { backgroundColor: colors.soft, borderRadius: 14, padding: 10, marginTop: 8 }, datePickerTitle: { color: colors.ink, fontWeight: '800', marginBottom: 6 }, locationSuggestions: { backgroundColor: colors.soft, borderRadius: 12, marginTop: 6, overflow: 'hidden' }, locationSuggestion: { padding: 10, borderBottomWidth: 1, borderBottomColor: colors.line }, locationSuggestionText: { color: colors.ink, fontSize: 12, lineHeight: 17 },
   appRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: 15, padding: 11, marginBottom: 8, borderWidth: 1, borderColor: colors.line }, appIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.purpleSoft, alignItems: 'center', justifyContent: 'center', marginRight: 10 }, appIconText: { color: colors.purple, fontSize: 11, fontWeight: '900' }, appCopy: { flex: 1 }, appName: { color: colors.ink, fontWeight: '800', fontSize: 14 }, appStatus: { color: colors.muted, fontSize: 11, marginTop: 3 }, connectButton: { backgroundColor: colors.purple, borderRadius: 9, paddingVertical: 7, paddingHorizontal: 9 }, connectedButton: { backgroundColor: colors.green }, connectText: { color: '#fff', fontSize: 10, fontWeight: '800' }, connectedText: { color: '#fff' }, welcomeCard: { backgroundColor: colors.card, borderRadius: 24, padding: 24, margin: 20 }, chicken: { fontSize: 54, textAlign: 'center', marginBottom: 8 }, welcomeTitle: { color: colors.ink, fontSize: 22, fontWeight: '900', textAlign: 'center' }, welcomeText: { color: colors.muted, lineHeight: 20, textAlign: 'center', marginTop: 8, marginBottom: 14 }, welcomeStep: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },

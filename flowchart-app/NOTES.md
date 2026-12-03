@@ -33,6 +33,7 @@
 - Added a first-use chicken guide that explains assignments, Calendar, AI helper, and message app selection.
 - Added light/dark theme support using the device or browser color scheme.
 - Added an Explore tab with a working DuckDuckGo handoff, official website links for TeamSnap, Instagram, Gmail, Outlook, and Google Calendar, and saved app selections.
+- Added in-app browser tabs so DuckDuckGo and connected websites stay inside FlowChart. Expo Go uses `react-native-webview`; the web build uses an embedded frame when the destination permits embedding.
 - Added a built-in 25-minute focus timer and kept progress visible on the My flow screen.
 - Expo produces the web HTML and JavaScript bundle. C++ is not used in the browser because browsers cannot run native C++ directly; add it later only as a compiled Expo native module when a platform-specific feature truly needs it.
 - Fixed GitHub Pages installs by removing the Windows-only pnpm store path from `.npmrc`; GitHub Actions now uses its own Linux package cache.
