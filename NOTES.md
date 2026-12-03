@@ -63,3 +63,4 @@
 - `npx create-expo-app@latest` could not run because this computer session does not expose npm/npx and the bundled one-off package runner is blocked by a Windows profile restriction.
 - The project was created in place with the Expo blank-project files and the compatible SDK 58 dependency set.
 - Run `npx expo install --fix` and `npx expo-doctor` from a normal Node/npm terminal on the computer before the first phone run if those commands are available there.
+- Vercel can import the repository at its default root now: the root `vercel.json` installs and exports the Expo app from `flowchart-app`, publishes `flowchart-app/dist`, and exposes the server function through the root `api` folder. Add `KEYGEN_URL` and `KEYGEN_TOKEN` in Vercel Project Settings.
