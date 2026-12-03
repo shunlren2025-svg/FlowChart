@@ -35,6 +35,8 @@
 - Added an Explore tab with a working DuckDuckGo handoff, official website links for TeamSnap, Instagram, Gmail, Outlook, and Google Calendar, and saved app selections.
 - Added a built-in 25-minute focus timer and kept progress visible on the My flow screen.
 - Expo produces the web HTML and JavaScript bundle. C++ is not used in the browser because browsers cannot run native C++ directly; add it later only as a compiled Expo native module when a platform-specific feature truly needs it.
+- Fixed GitHub Pages installs by removing the Windows-only pnpm store path from `.npmrc`; GitHub Actions now uses its own Linux package cache.
+- Added the optional C++ source in `flowchart-app/native/flowchart_core`. It is for future native builds and does not affect Expo Go or web.
 
 ## Maybe Later
 - Day Streak to keep people engaged.
