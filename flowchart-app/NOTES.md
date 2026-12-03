@@ -32,6 +32,9 @@
 - Fixed the local web AI “Unexpected token” path by using the local helper during development and safely parsing responses.
 - Added a first-use chicken guide that explains assignments, Calendar, AI helper, and message app selection.
 - Added light/dark theme support using the device or browser color scheme.
+- Added an Explore tab with a working DuckDuckGo handoff, official website links for TeamSnap, Instagram, Gmail, Outlook, and Google Calendar, and saved app selections.
+- Added a built-in 25-minute focus timer and kept progress visible on the My flow screen.
+- Expo produces the web HTML and JavaScript bundle. C++ is not used in the browser because browsers cannot run native C++ directly; add it later only as a compiled Expo native module when a platform-specific feature truly needs it.
 
 ## Maybe Later
 - Day Streak to keep people engaged.
