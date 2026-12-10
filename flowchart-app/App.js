@@ -89,6 +89,13 @@ function formatMilitaryTime(hour, minute) {
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 
+function getOfflineHelperAnswer(question, mode) {
+  if (mode === 'plan') {
+    return `Offline planning helper\n\nStart with the fixed-time parts of your day, then add the most important assignment, a short break, and time to sleep. Try this pattern:\n1. Fixed activity\n2. 25–45 minutes of homework\n3. 5–10 minute break\n4. Practice, exercise, or free time\n\nWrite down what time each activity starts and check that the plan leaves enough travel and rest time. This is a suggestion, not a guarantee.\n\nYour note: ${question}`;
+  }
+  return `Offline homework helper\n\nI can still guide your thinking without internet. First, write what the problem is asking, list the facts you know, and try one small step. Then compare your work with a similar example using different numbers. Do not copy an answer without understanding why it works.\n\nYour question: ${question}`;
+}
+
 function TimeWheel({ label, value, minimum, maximum, onChange }) {
   const lastY = useRef(null);
   const responder = useMemo(() => PanResponder.create({
@@ -209,6 +216,20 @@ export default function App() {
   const [showWelcomeGuide, setShowWelcomeGuide] = useState(false);
   const [guideStep, setGuideStep] = useState(0);
   const isDark = useColorScheme() === 'dark';
+  const [isOnline, setIsOnline] = useState(() => Platform.OS !== 'web' || typeof navigator === 'undefined' || navigator.onLine !== false);
+  const [answerSource, setAnswerSource] = useState('online');
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
+    const update = () => setIsOnline(window.navigator.onLine !== false);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    update();
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
 
   useEffect(() => {
     Promise.all([AsyncStorage.getItem(TASKS_KEY), AsyncStorage.getItem(HELPER_KEY), AsyncStorage.getItem(GUIDE_SEEN_KEY), AsyncStorage.getItem(CONNECTED_APPS_KEY), AsyncStorage.getItem(ACCOUNT_CONNECTIONS_KEY)]).then(([savedTasks, savedUrl, guideSeen, savedApps, savedConnections]) => {
@@ -426,6 +447,10 @@ export default function App() {
   }
 
   function openWebsite(app) {
+    if (!isOnline) {
+      Alert.alert('You are offline', 'Saved assignments and the offline helper still work. Reconnect to sign in to another app.');
+      return;
+    }
     if (app?.url) {
       setAccountConnections((current) => ({ ...current, [app.id]: 'sign-in-opened' }));
       openInAppTab(app.url, `${app.label} sign in`);
@@ -469,6 +494,10 @@ export default function App() {
       setSearchNotice('Type something to search first.');
       return;
     }
+    if (!isOnline) {
+      setSearchNotice('You are offline. Web search needs an internet connection.');
+      return;
+    }
     setSearchNotice('Opening DuckDuckGo in a FlowChart tab…');
     openInAppTab(`https://duckduckgo.com/?q=${encodeURIComponent(query)}`, 'DuckDuckGo');
   }
@@ -505,6 +534,13 @@ export default function App() {
     if (!question.trim() || thinking) return;
     setThinking(true);
     setAnswer('');
+    setAnswerSource('online');
+    if (!isOnline) {
+      setAnswer(getOfflineHelperAnswer(question.trim(), helperMode));
+      setAnswerSource('offline');
+      setThinking(false);
+      return;
+    }
     try {
       const onLocalWeb = Platform.OS === 'web' && typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
       const endpoint = Platform.OS === 'web' && !onLocalWeb ? '/api/ai' : `${helperUrl.replace(/\/$/, '')}/ai`;
@@ -526,7 +562,8 @@ export default function App() {
       if (!response.ok) throw new Error(data.error || 'The helper could not answer.');
       setAnswer(data.answer);
     } catch (error) {
-      setAnswer(error?.name === 'TypeError' ? 'FlowChart could not reach the AI helper. Start the helper on your computer, then try again.' : (error?.message || 'I could not reach the AI right now. Please check the Wi-Fi and the helper.'));
+      setAnswerSource('offline');
+      setAnswer(error?.name === 'TypeError' ? `${getOfflineHelperAnswer(question.trim(), helperMode)}\n\nThe online helper could not be reached, so FlowChart used its offline guide.` : (error?.message || 'I could not reach the AI right now. Please check the Wi-Fi and the helper.'));
     } finally {
       setThinking(false);
     }
@@ -550,7 +587,7 @@ export default function App() {
               <Text style={styles.eyebrow}>FLOWCHART</Text>
               <Text style={[styles.title, isDark && styles.darkText]}>Make time for what matters.</Text>
             </View>
-            <View style={styles.headerActions}><Pressable onPress={() => { setGuideStep(0); setTab('planner'); setShowWelcomeGuide(true); }} style={styles.guideCorner}><Text style={styles.guideCornerText}>?</Text></Pressable><View style={styles.avatar}><Text style={styles.logoBolt}>ϟ</Text><Text style={styles.logoLetters}>FC</Text></View></View>
+            <View style={styles.headerActions}><View style={[styles.connectionPill, isOnline ? styles.connectionPillOnline : styles.connectionPillOffline]}><Text style={styles.connectionPillText}>{isOnline ? 'Online' : 'Offline'}</Text></View><Pressable onPress={() => { setGuideStep(0); setTab('planner'); setShowWelcomeGuide(true); }} style={styles.guideCorner}><Text style={styles.guideCornerText}>?</Text></Pressable><View style={styles.avatar}><Text style={styles.logoBolt}>ϟ</Text><Text style={styles.logoLetters}>FC</Text></View></View>
           </View>
 
           {tab === 'planner' && (
@@ -612,7 +649,7 @@ export default function App() {
               <Text style={[styles.sectionTitle, isDark && styles.darkText]}>AI helper</Text><Text style={[styles.helperHint, isDark && styles.darkMuted]}>Ask FlowChart to plan a student’s day or teach a homework concept with hints and examples.</Text>
               <View style={styles.modeRow}><Pressable onPress={() => setHelperMode('plan')} style={[styles.modeButton, helperMode === 'plan' && styles.modeButtonActive]}><Text style={[styles.modeText, helperMode === 'plan' && styles.modeTextActive]}>Plan my day</Text></Pressable><Pressable onPress={() => setHelperMode('homework')} style={[styles.modeButton, helperMode === 'homework' && styles.modeButtonActive]}><Text style={[styles.modeText, helperMode === 'homework' && styles.modeTextActive]}>Homework help</Text></Pressable></View>
               <View style={[styles.addCard, isDark && styles.darkSurface]}><TextInput value={question} onChangeText={setQuestion} placeholder="What are you stuck on?" placeholderTextColor={colors.muted} style={[styles.input, styles.questionInput, isDark && styles.darkInput]} multiline /><View style={styles.aiButtonRow}><Pressable onPress={recording ? stopVoiceNote : startVoiceNote} style={[styles.voiceButton, recording && styles.voiceButtonActive]}><Text style={styles.voiceText}>{recording ? '■ Stop voice' : '● Voice'}</Text></Pressable><Pressable onPress={addHomeworkPhoto} style={styles.voiceButton}><Text style={styles.voiceText}>{photoBusy ? 'Adding…' : '▣ Add photo'}</Text></Pressable></View>{homeworkImages.length ? <View style={styles.photoRow}>{homeworkImages.map((image, index) => <View key={`${image.uri}-${index}`} style={styles.photoWrap}><Image source={{ uri: image.uri }} style={styles.photoThumb} /><Pressable onPress={() => setHomeworkImages((current) => current.filter((_, photoIndex) => photoIndex !== index))}><Text style={styles.photoRemove}>×</Text></Pressable></View>)}</View> : null}<Pressable disabled={thinking} onPress={askAI} style={[styles.primaryButton, thinking && styles.disabledButton]}><Text style={styles.primaryText}>{thinking ? 'Thinking…' : 'Ask for a hint'}</Text></Pressable></View>
-              {answer ? <View style={styles.answerCard}><Text style={styles.answerLabel}>FLOWCHART SAYS</Text><Text style={styles.answerText}>{answer}</Text></View> : <View style={styles.tipCard}><Text style={styles.tipTitle}>Try a real-life note</Text><Text style={styles.tipText}>“I have homework, violin, and swimming today. Help me make a plan with time to relax.”</Text></View>}
+              {answer ? <View style={styles.answerCard}><Text style={styles.answerLabel}>{answerSource === 'offline' ? 'OFFLINE FLOWCHART HELPER' : 'FLOWCHART AI'}</Text><Text style={styles.answerText}>{answer}</Text></View> : <View style={styles.tipCard}><Text style={styles.tipTitle}>Try a real-life note</Text><Text style={styles.tipText}>“I have homework, violin, and swimming today. Help me make a plan with time to relax.”</Text></View>}
               <View style={styles.safetyCard}><Text style={styles.safetyTitle}>A safe suggestion</Text><Text style={styles.safetyText}>This is a suggestion, not a guarantee. Check the plan and change anything that does not fit your day.</Text></View>
               <Text style={styles.sectionTitle}>Computer helper address</Text><TextInput value={helperUrl} onChangeText={saveHelperUrl} autoCapitalize="none" autoCorrect={false} style={styles.inputStandalone} /><Text style={styles.helperHint}>Use the address printed when the computer helper starts. Your key stays on your computer.</Text>
             </>
@@ -693,7 +730,7 @@ function FlowChicken({ compact = false }) {
 const styles = StyleSheet.create({
   webStage: { flex: 1, minHeight: '100vh', backgroundColor: '#EAF0F5', alignItems: 'center' },
   webPhone: { width: 400, maxWidth: '100%', height: '100vh', overflow: 'hidden', backgroundColor: colors.soft, shadowColor: '#63748D', shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 8 } },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 9 }, guideCorner: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.purpleSoft, alignItems: 'center', justifyContent: 'center' }, guideCornerText: { color: colors.purple, fontSize: 17, fontWeight: '900' }, logoBolt: { color: '#B9B4FF', fontSize: 24, fontWeight: '900', transform: [{ rotate: '-14deg' }], lineHeight: 23 }, logoLetters: { color: '#fff', fontSize: 9, fontWeight: '900', letterSpacing: 1, marginTop: -2 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 9 }, connectionPill: { borderRadius: 12, paddingHorizontal: 8, paddingVertical: 5 }, connectionPillOnline: { backgroundColor: '#E7F6F0' }, connectionPillOffline: { backgroundColor: '#FFF0DF' }, connectionPillText: { color: colors.ink, fontSize: 10, fontWeight: '800' }, guideCorner: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.purpleSoft, alignItems: 'center', justifyContent: 'center' }, guideCornerText: { color: colors.purple, fontSize: 17, fontWeight: '900' }, logoBolt: { color: '#B9B4FF', fontSize: 24, fontWeight: '900', transform: [{ rotate: '-14deg' }], lineHeight: 23 }, logoLetters: { color: '#fff', fontSize: 9, fontWeight: '900', letterSpacing: 1, marginTop: -2 },
   darkSafe: { backgroundColor: '#172033' }, darkScroll: { backgroundColor: '#172033' }, darkPage: { backgroundColor: '#172033' }, darkSurface: { backgroundColor: '#24304A', borderColor: '#455571' }, darkText: { color: '#F4F7FC' }, darkMuted: { color: '#B7C2D4' }, darkInput: { color: '#F4F7FC', borderBottomColor: '#455571' },
   focusCard: { backgroundColor: colors.card, borderRadius: 18, padding: 16, marginBottom: 24, borderWidth: 1, borderColor: colors.line, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, focusCopy: { flex: 1 }, focusLabel: { color: colors.muted, fontSize: 10, fontWeight: '900', letterSpacing: 1.2 }, focusTitle: { color: colors.ink, fontSize: 31, fontWeight: '800', marginTop: 4 }, focusButtons: { alignItems: 'flex-end', marginLeft: 12 }, focusButton: { backgroundColor: colors.purple, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 13 }, focusButtonText: { color: '#fff', fontWeight: '800', fontSize: 12 }, focusReset: { paddingVertical: 5, paddingHorizontal: 8 }, focusResetText: { color: colors.muted, fontWeight: '700', fontSize: 11 }, searchCard: { backgroundColor: colors.card, borderRadius: 18, padding: 15, marginBottom: 22, borderWidth: 1, borderColor: colors.line }, websiteRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: 15, padding: 11, marginBottom: 8, borderWidth: 1, borderColor: colors.line }, secondaryButton: { borderWidth: 1, borderColor: colors.purple, borderRadius: 13, alignItems: 'center', padding: 13, marginTop: 4 }, secondaryText: { color: colors.purple, fontSize: 14, fontWeight: '800' }, browserToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }, browserBack: { paddingVertical: 6, paddingRight: 8 }, browserBackText: { color: colors.purple, fontSize: 13, fontWeight: '800' }, browserTitle: { color: colors.ink, fontWeight: '800', fontSize: 15 }, browserSpacer: { width: 64 }, browserTabRow: { gap: 7, paddingBottom: 10 }, browserTab: { maxWidth: 145, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.soft, borderWidth: 1, borderColor: colors.line, borderRadius: 11, paddingVertical: 8, paddingHorizontal: 10, gap: 7 }, browserTabActive: { backgroundColor: colors.purpleSoft, borderColor: colors.purple }, browserTabText: { color: colors.muted, fontSize: 11, fontWeight: '700', maxWidth: 105 }, browserTabTextActive: { color: colors.purple }, browserClose: { color: colors.muted, fontSize: 17, lineHeight: 15 }, browserFrameWrap: { flex: 1, minHeight: 440, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 15, overflow: 'hidden', paddingBottom: 9 }, browserFrame: { width: '100%', height: 390, borderWidth: 0, backgroundColor: '#fff' }, browserNote: { color: colors.muted, fontSize: 10, lineHeight: 15, paddingHorizontal: 10, paddingTop: 8 },
   aiButtonRow: { flexDirection: 'row', gap: 8 }, timePickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 10, marginBottom: 4 }, timeWheel: { flex: 1, alignItems: 'center' }, timeWheelLabel: { color: colors.muted, fontSize: 11, fontWeight: '800', marginBottom: 4 }, timeWheelTouch: { alignItems: 'center', minWidth: 88, paddingVertical: 4 }, timeWheelNeighbor: { color: colors.muted, fontSize: 12, paddingVertical: 3 }, timeWheelValue: { backgroundColor: colors.purpleSoft, borderWidth: 1, borderColor: colors.purple, borderRadius: 12, minWidth: 72, alignItems: 'center', paddingVertical: 9 }, timeWheelValueText: { color: colors.purple, fontSize: 22, fontWeight: '900' }, timeWheelHint: { color: colors.muted, fontSize: 9, marginTop: 4 }, timeColon: { color: colors.ink, fontSize: 22, fontWeight: '900', marginTop: 17 }, selectedTime: { color: colors.purple, textAlign: 'center', fontSize: 12, fontWeight: '800', marginTop: 4 }, photoRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }, photoWrap: { position: 'relative' }, photoThumb: { width: 64, height: 64, borderRadius: 10 }, photoRemove: { position: 'absolute', right: -5, top: -8, color: '#fff', backgroundColor: '#D85858', borderRadius: 10, width: 20, height: 20, textAlign: 'center', fontSize: 16, lineHeight: 18 }, connectedSummary: { color: colors.green, fontSize: 13, fontWeight: '800', marginTop: 12 }, modalShade: { flex: 1, backgroundColor: 'rgba(20, 24, 45, 0.45)', justifyContent: 'flex-end' }, modalCard: { backgroundColor: colors.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22 }, pickerRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: colors.line }, pickerIcon: { color: colors.purple, fontSize: 22, width: 32 }, guideStep: { flexDirection: 'row', backgroundColor: colors.card, borderRadius: 16, padding: 15, marginTop: 11, borderWidth: 1, borderColor: colors.line }, guideNumber: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.purple, color: '#fff', textAlign: 'center', paddingTop: 5, fontWeight: '900', marginRight: 12 }, guideCopy: { flex: 1 }, guideTitle: { color: colors.ink, fontSize: 15, fontWeight: '800' }, guideText: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 4 },

@@ -1,6 +1,6 @@
 {
   "installCommand": "corepack pnpm --dir flowchart-app install --frozen-lockfile",
-  "buildCommand": "corepack pnpm --dir flowchart-app exec expo export -p web",
+  "buildCommand": "corepack pnpm --dir flowchart-app run export:web",
   "outputDirectory": "flowchart-app/dist",
   "cleanUrls": true,
   "rewrites": [{ "source": "/(.*)", "destination": "/" }]

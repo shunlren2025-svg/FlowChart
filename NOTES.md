@@ -35,6 +35,8 @@
 - Added separate AI helper modes for planning a student’s day and teaching homework with hints/examples, with safer parsing for Vercel and local AI responses.
 - Added draggable hour and minute wheels using 1–24 hours and 1–60 minutes; the week calendar now displays all 24 hours.
 - Reworked Messages into an account-connection flow: users choose apps, open each provider’s official sign-in inside FlowChart, and see the sign-in handoff status without storing passwords.
+- Added online/offline status. Online mode enables AI, web search, maps, and provider sign-in; offline mode keeps saved schedules and the local planning/homework guide available.
+- Added a web service worker and offline page so the published web build can reuse cached pages when the connection drops.
 
 ## Maybe Later
 - Day Streak to keep people engaged.
@@ -56,6 +58,7 @@
 - The message hub lets someone choose accounts and open TeamSnap, Instagram, Gmail, Outlook, or Google Calendar inside FlowChart tabs. No passwords or private messages are copied by the app.
 - Current connection status means that the provider sign-in page was opened; it is not yet proof that FlowChart has an OAuth token. Real inbox/message syncing requires a server-side OAuth adapter, secure token storage, provider client credentials, redirect URLs, and approval rules for each service. Instagram messaging is limited to eligible professional accounts, and TeamSnap/Messages need their own supported APIs.
 - The phone-only Messages option is intentionally a placeholder until a safe native phone integration is added.
+- Offline mode cannot sign in to providers or fetch live AI, holiday, map, or message data; those return when the device reconnects.
 
 ## Live run
 - Expo is started in the background with live reload.
@@ -68,4 +71,4 @@
 - `npx create-expo-app@latest` could not run because this computer session does not expose npm/npx and the bundled one-off package runner is blocked by a Windows profile restriction.
 - The project was created in place with the Expo blank-project files and the compatible SDK 58 dependency set.
 - Run `npx expo install --fix` and `npx expo-doctor` from a normal Node/npm terminal on the computer before the first phone run if those commands are available there.
-- Vercel can import the repository at its default root now: the root `vercel.json` installs and exports the Expo app from `flowchart-app`, publishes `flowchart-app/dist`, and exposes the server function through the root `api` folder. Add `KEYGEN_URL` and `KEYGEN_TOKEN` in Vercel Project Settings.
+- Vercel can import the repository at its default root now: the root `vercel.json` installs and exports the Expo app from `flowchart-app`, copies the offline web assets into `dist`, publishes `flowchart-app/dist`, and exposes the server function through the root `api` folder. Add `KEYGEN_URL` and `KEYGEN_TOKEN` in Vercel Project Settings.
