@@ -27,6 +27,7 @@ const TASKS_KEY = 'flowchart.tasks';
 const HELPER_KEY = 'flowchart.helperUrl';
 const GUIDE_SEEN_KEY = 'flowchart.guideSeen';
 const CONNECTED_APPS_KEY = 'flowchart.connectedApps';
+const ACCOUNT_CONNECTIONS_KEY = 'flowchart.accountConnections';
 const DEFAULT_HELPER_URL = Platform.OS === 'web' ? 'http://127.0.0.1:8787' : 'http://192.168.1.100:8787';
 const MESSAGE_APPS = [
   { id: 'teamsnap', label: 'TeamSnap', icon: 'TS', url: 'https://www.teamsnap.com/' },
@@ -196,6 +197,7 @@ export default function App() {
   const [locationSuggestions, setLocationSuggestions] = useState([]);
   const [messageSource, setMessageSource] = useState('all');
   const [connectedApps, setConnectedApps] = useState([]);
+  const [accountConnections, setAccountConnections] = useState({});
   const [messagePickerOpen, setMessagePickerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchNotice, setSearchNotice] = useState('');
@@ -209,10 +211,11 @@ export default function App() {
   const isDark = useColorScheme() === 'dark';
 
   useEffect(() => {
-    Promise.all([AsyncStorage.getItem(TASKS_KEY), AsyncStorage.getItem(HELPER_KEY), AsyncStorage.getItem(GUIDE_SEEN_KEY), AsyncStorage.getItem(CONNECTED_APPS_KEY)]).then(([savedTasks, savedUrl, guideSeen, savedApps]) => {
+    Promise.all([AsyncStorage.getItem(TASKS_KEY), AsyncStorage.getItem(HELPER_KEY), AsyncStorage.getItem(GUIDE_SEEN_KEY), AsyncStorage.getItem(CONNECTED_APPS_KEY), AsyncStorage.getItem(ACCOUNT_CONNECTIONS_KEY)]).then(([savedTasks, savedUrl, guideSeen, savedApps, savedConnections]) => {
       if (savedTasks) setTasks(JSON.parse(savedTasks));
       if (savedUrl) setHelperUrl(savedUrl);
       if (savedApps) setConnectedApps(JSON.parse(savedApps));
+      if (savedConnections) setAccountConnections(JSON.parse(savedConnections));
       if (!guideSeen) { setGuideStep(0); setShowWelcomeGuide(true); }
       setLoaded(true);
     }).catch(() => setLoaded(true));
@@ -225,6 +228,10 @@ export default function App() {
   useEffect(() => {
     if (loaded) AsyncStorage.setItem(CONNECTED_APPS_KEY, JSON.stringify(connectedApps));
   }, [connectedApps, loaded]);
+
+  useEffect(() => {
+    if (loaded) AsyncStorage.setItem(ACCOUNT_CONNECTIONS_KEY, JSON.stringify(accountConnections));
+  }, [accountConnections, loaded]);
 
   useEffect(() => {
     if (!showWelcomeGuide) return;
@@ -419,8 +426,17 @@ export default function App() {
   }
 
   function openWebsite(app) {
-    if (app?.url) openInAppTab(app.url, app.label);
+    if (app?.url) {
+      setAccountConnections((current) => ({ ...current, [app.id]: 'sign-in-opened' }));
+      openInAppTab(app.url, `${app.label} sign in`);
+    }
     else Alert.alert('This app needs phone access', 'Messages is controlled by your phone. FlowChart can remember your selection, but it cannot read private messages without an official connection and permission.' );
+  }
+
+  function accountStatus(app) {
+    if (accountConnections[app.id] === 'sign-in-opened') return 'Sign-in opened in FlowChart';
+    if (!app.url) return 'Needs a native phone connection';
+    return 'Ready to connect securely';
   }
 
   function openInAppTab(url, title) {
@@ -607,12 +623,12 @@ export default function App() {
             <Text style={styles.helperHint}>Choose the services you want to use in FlowChart. Then tap Open inside FlowChart to sign in on that service.</Text>
             <Pressable onPress={() => setMessagePickerOpen(true)} style={styles.primaryButton}><Text style={styles.primaryText}>Choose apps</Text></Pressable>
             {connectedApps.length ? <Text style={styles.connectedSummary}>{connectedApps.length} app{connectedApps.length === 1 ? '' : 's'} selected</Text> : <Text style={styles.helperHint}>No message apps selected yet.</Text>}
-            {connectedApps.length ? <View style={{ marginTop: 14 }}>{connectedApps.map((id) => { const app = MESSAGE_APPS.find((item) => item.id === id); if (!app) return null; return <View key={app.id} style={styles.websiteRow}><View style={styles.appIcon}><Text style={styles.appIconText}>{app.icon}</Text></View><View style={styles.appCopy}><Text style={styles.appName}>{app.label}</Text><Text style={styles.appStatus}>{app.url ? 'Ready to open in FlowChart' : 'Phone-only connection'}</Text></View>{app.url ? <Pressable onPress={() => openWebsite(app)} style={[styles.connectButton, styles.connectedButton]}><Text style={[styles.connectText, styles.connectedText]}>Open</Text></Pressable> : null}</View>; })}</View> : null}
-            <View style={styles.messagesCard}><Text style={styles.messageIcon}>☼</Text><Text style={styles.aiTitle}>Messages will appear here.</Text><Text style={styles.aiText}>FlowChart does not copy passwords or private messages. Full inbox syncing needs each service's official OAuth/API connection and your permission.</Text></View>
+            {connectedApps.length ? <View style={{ marginTop: 14 }}>{connectedApps.map((id) => { const app = MESSAGE_APPS.find((item) => item.id === id); if (!app) return null; return <View key={app.id} style={styles.websiteRow}><View style={styles.appIcon}><Text style={styles.appIconText}>{app.icon}</Text></View><View style={styles.appCopy}><Text style={styles.appName}>{app.label}</Text><Text style={styles.appStatus}>{accountStatus(app)}</Text></View>{app.url ? <Pressable onPress={() => openWebsite(app)} style={[styles.connectButton, styles.connectedButton]}><Text style={[styles.connectText, styles.connectedText]}>{accountConnections[app.id] === 'sign-in-opened' ? 'Sign in again' : 'Connect account'}</Text></Pressable> : null}</View>; })}</View> : null}
+            <View style={styles.messagesCard}><Text style={styles.messageIcon}>☼</Text><Text style={styles.aiTitle}>Connect your accounts</Text><Text style={styles.aiText}>Choose an app, then use its official sign-in page inside FlowChart. FlowChart never asks for or stores your password. Reading messages requires a separate approved OAuth/API connection for that provider.</Text></View>
             <Modal visible={messagePickerOpen} transparent animationType="slide" onRequestClose={() => setMessagePickerOpen(false)}><View style={styles.modalShade}><View style={styles.modalCard}><Text style={styles.sectionTitle}>Choose message apps</Text>{MESSAGE_APPS.map((app) => <Pressable key={app.id} onPress={() => toggleMessageApp(app.id)} style={styles.pickerRow}><Text style={styles.pickerIcon}>{connectedApps.includes(app.id) ? '✓' : '○'}</Text><Text style={styles.appName}>{app.label}</Text></Pressable>)}<Pressable onPress={() => setMessagePickerOpen(false)} style={styles.primaryButton}><Text style={styles.primaryText}>Done</Text></Pressable></View></View></Modal>
           </>}
 
-          {tab === 'explore' && <><View style={[styles.aiIntro, isDark && styles.darkSurface]}><Text style={styles.aiBadge}>EXPLORE ONLINE</Text><Text style={[styles.aiTitle, isDark && styles.darkText]}>Search and open your tools.</Text><Text style={[styles.aiText, isDark && styles.darkMuted]}>Use DuckDuckGo for web searches, or open a connected service in a secure browser window.</Text></View><View style={[styles.searchCard, isDark && styles.darkSurface]}><TextInput value={searchQuery} onChangeText={(value) => { setSearchQuery(value); setSearchNotice(''); }} onSubmitEditing={searchDuckDuckGo} returnKeyType="search" placeholder="Search the web" placeholderTextColor={colors.muted} style={[styles.inputStandalone, isDark && styles.darkInput]} /><Pressable onPress={searchDuckDuckGo} style={styles.primaryButton}><Text style={styles.primaryText}>Search with DuckDuckGo</Text></Pressable>{searchNotice ? <Text style={[styles.helperHint, isDark && styles.darkMuted]}>{searchNotice}</Text> : null}</View><Text style={[styles.sectionTitle, isDark && styles.darkText]}>Websites and apps</Text><Text style={[styles.helperHint, isDark && styles.darkMuted]}>FlowChart does not copy private messages or passwords. Each service opens its own sign-in page.</Text>{MESSAGE_APPS.filter((app) => app.url).map((app) => <View key={app.id} style={[styles.websiteRow, isDark && styles.darkSurface]}><View style={styles.appIcon}><Text style={styles.appIconText}>{app.icon}</Text></View><View style={styles.appCopy}><Text style={[styles.appName, isDark && styles.darkText]}>{app.label}</Text><Text style={[styles.appStatus, isDark && styles.darkMuted]}>{connectedApps.includes(app.id) ? 'Selected' : 'Ready to open'}</Text></View><Pressable onPress={() => openWebsite(app)} style={styles.connectButton}><Text style={styles.connectText}>Open</Text></Pressable></View>)}<Text style={[styles.sectionTitle, isDark && styles.darkText]}>Selected apps</Text><Pressable onPress={() => setMessagePickerOpen(true)} style={styles.secondaryButton}><Text style={styles.secondaryText}>{connectedApps.length ? 'Change app selection' : 'Choose apps'}</Text></Pressable></>}
+          {tab === 'explore' && <><View style={[styles.aiIntro, isDark && styles.darkSurface]}><Text style={styles.aiBadge}>EXPLORE ONLINE</Text><Text style={[styles.aiTitle, isDark && styles.darkText]}>Search and connect your tools.</Text><Text style={[styles.aiText, isDark && styles.darkMuted]}>Use DuckDuckGo or connect an account through the service’s official sign-in page.</Text></View><View style={[styles.searchCard, isDark && styles.darkSurface]}><TextInput value={searchQuery} onChangeText={(value) => { setSearchQuery(value); setSearchNotice(''); }} onSubmitEditing={searchDuckDuckGo} returnKeyType="search" placeholder="Search the web" placeholderTextColor={colors.muted} style={[styles.inputStandalone, isDark && styles.darkInput]} /><Pressable onPress={searchDuckDuckGo} style={styles.primaryButton}><Text style={styles.primaryText}>Search with DuckDuckGo</Text></Pressable>{searchNotice ? <Text style={[styles.helperHint, isDark && styles.darkMuted]}>{searchNotice}</Text> : null}</View><Text style={[styles.sectionTitle, isDark && styles.darkText]}>Accounts</Text><Text style={[styles.helperHint, isDark && styles.darkMuted]}>Connect means FlowChart opens the provider’s secure sign-in. Full message import needs provider OAuth setup.</Text>{MESSAGE_APPS.filter((app) => app.url).map((app) => <View key={app.id} style={[styles.websiteRow, isDark && styles.darkSurface]}><View style={styles.appIcon}><Text style={styles.appIconText}>{app.icon}</Text></View><View style={styles.appCopy}><Text style={[styles.appName, isDark && styles.darkText]}>{app.label}</Text><Text style={[styles.appStatus, isDark && styles.darkMuted]}>{accountStatus(app)}</Text></View><Pressable onPress={() => openWebsite(app)} style={styles.connectButton}><Text style={styles.connectText}>{accountConnections[app.id] === 'sign-in-opened' ? 'Sign in again' : 'Connect'}</Text></Pressable></View>)}<Text style={[styles.sectionTitle, isDark && styles.darkText]}>Selected apps</Text><Pressable onPress={() => setMessagePickerOpen(true)} style={styles.secondaryButton}><Text style={styles.secondaryText}>{connectedApps.length ? 'Change app selection' : 'Choose apps'}</Text></Pressable></>}
 
           {tab === 'browser' && <><View style={styles.browserToolbar}><Pressable onPress={() => setTab('explore')} style={styles.browserBack}><Text style={styles.browserBackText}>‹ Explore</Text></Pressable><Text style={[styles.browserTitle, isDark && styles.darkText]}>In FlowChart</Text><View style={styles.browserSpacer} /></View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.browserTabRow}>{browserTabs.map((browserTab) => <Pressable key={browserTab.id} onPress={() => setActiveBrowserTabId(browserTab.id)} style={[styles.browserTab, browserTab.id === activeBrowserTabId && styles.browserTabActive]}><Text numberOfLines={1} style={[styles.browserTabText, browserTab.id === activeBrowserTabId && styles.browserTabTextActive]}>{browserTab.title}</Text><Pressable onPress={() => closeInAppTab(browserTab.id)} hitSlop={8}><Text style={styles.browserClose}>×</Text></Pressable></Pressable>)}</ScrollView>{browserTabs.length ? <View style={styles.browserFrameWrap}><InAppBrowserFrame url={(browserTabs.find((browserTab) => browserTab.id === activeBrowserTabId) || browserTabs[0]).url} title={(browserTabs.find((browserTab) => browserTab.id === activeBrowserTabId) || browserTabs[0]).title} /><Text style={[styles.browserNote, isDark && styles.darkMuted]}>This tab stays inside FlowChart. Some websites may refuse embedded views; your sign-in still happens on the service’s own secure page.</Text></View> : <View style={styles.emptyCard}><Text style={styles.emptyTitle}>No browser tabs open.</Text><Pressable onPress={() => setTab('explore')} style={styles.primaryButton}><Text style={styles.primaryText}>Back to Explore</Text></Pressable></View>}</>}
 

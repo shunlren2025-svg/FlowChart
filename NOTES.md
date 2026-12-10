@@ -34,6 +34,7 @@
 - Added light/dark theme support using the device or browser color scheme.
 - Added separate AI helper modes for planning a student’s day and teaching homework with hints/examples, with safer parsing for Vercel and local AI responses.
 - Added draggable hour and minute wheels using 1–24 hours and 1–60 minutes; the week calendar now displays all 24 hours.
+- Reworked Messages into an account-connection flow: users choose apps, open each provider’s official sign-in inside FlowChart, and see the sign-in handoff status without storing passwords.
 
 ## Maybe Later
 - Day Streak to keep people engaged.
@@ -52,8 +53,8 @@
 - Test the helper with messy, incomplete notes and review AI answers before filming.
 - For voice notes on a laptop or PC, use a current Chrome or Edge browser and allow microphone access when asked.
 - Location and holiday lookup need location permission and an internet connection. If permission is declined, the calendar keeps the US preset.
-- The message hub lets someone choose services and open TeamSnap, Instagram, Gmail, Outlook, or Google Calendar inside FlowChart tabs. No passwords or private messages are copied by the app.
-- Real inbox/message syncing is not included yet. Each provider requires its own official OAuth/API app, redirect URL, review/approval rules, and permission flow. Instagram and TeamSnap may also limit embedded web views, so the service can refuse to display inside a browser frame.
+- The message hub lets someone choose accounts and open TeamSnap, Instagram, Gmail, Outlook, or Google Calendar inside FlowChart tabs. No passwords or private messages are copied by the app.
+- Current connection status means that the provider sign-in page was opened; it is not yet proof that FlowChart has an OAuth token. Real inbox/message syncing requires a server-side OAuth adapter, secure token storage, provider client credentials, redirect URLs, and approval rules for each service. Instagram messaging is limited to eligible professional accounts, and TeamSnap/Messages need their own supported APIs.
 - The phone-only Messages option is intentionally a placeholder until a safe native phone integration is added.
 
 ## Live run
