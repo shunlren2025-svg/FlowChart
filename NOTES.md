@@ -27,6 +27,7 @@
 - Removed the extra “What makes FlowChart different” and AI intro cards.
 - Added a Guide tab explaining assignments, Calendar, AI homework help, and message app selection.
 - Added multi-date assignment selection and accepted both AM/PM and 24-hour time input.
+- The schedule now shows the full six-week date grid, starts repeated assignments on their selected start date, and resets the entry form after saving.
 - Added homework photos through the camera/photo picker; the AI is instructed to teach with hints and similar examples instead of giving final answers.
 - Fixed the local web AI “Unexpected token” path by using the local helper during development and safely parsing responses.
 - Added a first-use chicken guide that explains assignments, Calendar, AI helper, and message app selection.
