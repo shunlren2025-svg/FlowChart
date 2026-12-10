@@ -37,6 +37,7 @@
 - Reworked Messages into an account-connection flow: users choose apps, open each provider’s official sign-in inside FlowChart, and see the sign-in handoff status without storing passwords.
 - Added online/offline status. Online mode enables AI, web search, maps, and provider sign-in; offline mode keeps saved schedules and the local planning/homework guide available.
 - Added a web service worker and offline page so the published web build can reuse cached pages when the connection drops.
+- Added shared AI safety checks for online and local helpers: input/image limits, risky-topic responses, prompt-injection refusal, homework teaching rules, and a required schedule disclaimer.
 
 ## Maybe Later
 - Day Streak to keep people engaged.
@@ -59,6 +60,7 @@
 - Current connection status means that the provider sign-in page was opened; it is not yet proof that FlowChart has an OAuth token. Real inbox/message syncing requires a server-side OAuth adapter, secure token storage, provider client credentials, redirect URLs, and approval rules for each service. Instagram messaging is limited to eligible professional accounts, and TeamSnap/Messages need their own supported APIs.
 - The phone-only Messages option is intentionally a placeholder until a safe native phone integration is added.
 - Offline mode cannot sign in to providers or fetch live AI, holiday, map, or message data; those return when the device reconnects.
+- The AI helper safety smoke test passed locally: the helper health endpoint responded and a weapon request returned a safe refusal without calling the model.
 
 ## Live run
 - Expo is started in the background with live reload.

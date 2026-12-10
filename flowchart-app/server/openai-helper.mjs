@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import { AI_INSTRUCTIONS, MODEL } from './ai-instructions.mjs';
+import { finalizeAnswer, getAnswerText, inspectAIRequest } from './ai-safety.mjs';
 
 const PORT = Number(process.env.FLOWCHART_PORT || 8787);
 const ENV_PATH = new URL('../.env', import.meta.url);
@@ -75,20 +76,16 @@ const server = http.createServer(async (request, response) => {
   request.on('data', (chunk) => { raw += chunk; });
   request.on('end', async () => {
     try {
-      const { message, images = [] } = JSON.parse(raw || '{}');
-      if (typeof message !== 'string' || !message.trim()) {
-        sendJson(response, 400, { error: 'Please enter a question or planning note.' });
-        return;
-      }
+      const request = inspectAIRequest(JSON.parse(raw || '{}'));
+      if (request.error) { sendJson(response, 400, { error: request.error }); return; }
+      if (request.blockedResponse) { sendJson(response, 200, { answer: request.blockedResponse, safety: 'blocked' }); return; }
       const apiKey = await getKey();
       if (!apiKey || apiKey === 'paste-your-key-here') {
         sendJson(response, 503, { error: 'The AI helper needs a valid key in the local .env file, or KEYGEN_URL must point to a working JSON key endpoint.' });
         return;
       }
-      const content = [{ type: 'input_text', text: message.trim() }];
-      for (const image of Array.isArray(images) ? images.slice(0, 3) : []) {
-        if (typeof image === 'string' && image.startsWith('data:image/')) content.push({ type: 'input_image', image_url: image });
-      }
+      const content = [{ type: 'input_text', text: request.message }];
+      for (const image of request.images) content.push({ type: 'input_image', image_url: image });
       const openAiResponse = await fetch('https://api.openai.com/v1/responses', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
@@ -99,8 +96,8 @@ const server = http.createServer(async (request, response) => {
         sendJson(response, 502, { error: 'The AI could not answer right now. Check the key and the helper.' });
         return;
       }
-      const answer = result.output_text || result.output?.flatMap((item) => item.content || []).map((item) => item.text).filter(Boolean).join('\n') || '';
-      sendJson(response, 200, { answer: answer || 'I could not find an answer. Try asking in a different way.' });
+      const answer = getAnswerText(result);
+      sendJson(response, 200, { answer: finalizeAnswer(answer, request.message) });
     } catch {
       sendJson(response, 500, { error: 'I could not reach the AI. Check the key and the helper.' });
     }
