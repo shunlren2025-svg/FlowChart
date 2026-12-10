@@ -32,6 +32,8 @@
 - Fixed the local web AI “Unexpected token” path by using the local helper during development and safely parsing responses.
 - Added a first-use chicken guide that explains assignments, Calendar, AI helper, and message app selection.
 - Added light/dark theme support using the device or browser color scheme.
+- Added separate AI helper modes for planning a student’s day and teaching homework with hints/examples, with safer parsing for Vercel and local AI responses.
+- Added draggable hour and minute wheels using 1–24 hours and 1–60 minutes; the week calendar now displays all 24 hours.
 
 ## Maybe Later
 - Day Streak to keep people engaged.

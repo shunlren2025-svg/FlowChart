@@ -99,7 +99,8 @@ const server = http.createServer(async (request, response) => {
         sendJson(response, 502, { error: 'The AI could not answer right now. Check the key and the helper.' });
         return;
       }
-      sendJson(response, 200, { answer: result.output_text || 'I could not find an answer. Try asking in a different way.' });
+      const answer = result.output_text || result.output?.flatMap((item) => item.content || []).map((item) => item.text).filter(Boolean).join('\n') || '';
+      sendJson(response, 200, { answer: answer || 'I could not find an answer. Try asking in a different way.' });
     } catch {
       sendJson(response, 500, { error: 'I could not reach the AI. Check the key and the helper.' });
     }

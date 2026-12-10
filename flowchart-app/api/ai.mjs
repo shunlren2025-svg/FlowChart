@@ -26,8 +26,9 @@ export default async function handler(request, response) {
   }
 
   try {
-    const message = request.body?.message;
-    const images = request.body?.images;
+    const body = typeof request.body === 'string' ? JSON.parse(request.body) : (request.body || {});
+    const message = body.message;
+    const images = body.images;
     if (typeof message !== 'string' || !message.trim()) {
       response.status(400).json({ error: 'Please enter a question or planning note.' });
       return;
@@ -45,7 +46,8 @@ export default async function handler(request, response) {
     });
     const result = await openAiResponse.json().catch(() => ({}));
     if (!openAiResponse.ok) throw new Error('The AI could not answer right now. Please try again.');
-    response.status(200).json({ answer: result.output_text || 'Try asking that in a different way.' });
+    const answer = result.output_text || result.output?.flatMap((item) => item.content || []).map((item) => item.text).filter(Boolean).join('\n') || '';
+    response.status(200).json({ answer: answer || 'Try asking that in a different way.' });
   } catch (error) {
     response.status(500).json({ error: error?.message || 'The online AI helper is unavailable right now.' });
   }
