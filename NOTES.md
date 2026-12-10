@@ -49,8 +49,9 @@
 - Test the helper with messy, incomplete notes and review AI answers before filming.
 - For voice notes on a laptop or PC, use a current Chrome or Edge browser and allow microphone access when asked.
 - Location and holiday lookup need location permission and an internet connection. If permission is declined, the calendar keeps the US preset.
-- The message hub UI is ready, but real inbox imports require each provider's OAuth app credentials and permission flow; no passwords are stored by FlowChart.
-- Message app selection is now a single picker instead of a list of connection cards. Actual provider sign-in/import still needs OAuth credentials for each service.
+- The message hub lets someone choose services and open TeamSnap, Instagram, Gmail, Outlook, or Google Calendar inside FlowChart tabs. No passwords or private messages are copied by the app.
+- Real inbox/message syncing is not included yet. Each provider requires its own official OAuth/API app, redirect URL, review/approval rules, and permission flow. Instagram and TeamSnap may also limit embedded web views, so the service can refuse to display inside a browser frame.
+- The phone-only Messages option is intentionally a placeholder until a safe native phone integration is added.
 
 ## Live run
 - Expo is started in the background with live reload.
